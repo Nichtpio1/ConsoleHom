@@ -1,0 +1,38 @@
+# Builds ConsoleHome.ipa on a Mac in the cloud (no Mac needed at home).
+# The .ipa is unsigned: install it with Sideloadly (Windows) or AltStore, which sign it with your Apple ID.
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Make the Xcode project
+        run: xcodegen generate
+
+      - name: Build the app
+        run: |
+          set -o pipefail
+          xcodebuild -project ConsoleHome.xcodeproj -target ConsoleHome -configuration Release -sdk iphoneos \
+            SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 80
+
+      - name: Pack the .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/ConsoleHome.app Payload/
+          zip -qry ConsoleHome.ipa Payload
+          ls -la ConsoleHome.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConsoleHome-ipa
+          path: ConsoleHome.ipa
